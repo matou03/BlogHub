@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}BlogHub - 发现精彩内容{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="bg-white rounded-[2rem] p-8 md:p-12 mb-8 shadow-sm">
+    <div class="text-center max-w-2xl mx-auto">
+        <h1 class="text-3xl md:text-4xl font-bold text-gemini-text mb-4">发现精彩，分享故事</h1>
+        <p class="text-gemini-text-secondary text-lg mb-8">在这里，每个人都可以成为创作者</p>
+        {% if not user %}
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+            <a href="/register" class="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full bg-gemini-accent text-gemini-accent-dark font-medium hover:bg-gemini-accent/80 transition-colors">
+                <i data-lucide="pen-line" class="w-5 h-5"></i>
+                开始创作
+            </a>
+            <a href="/login" class="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full border border-gray-200 text-gemini-text-secondary font-medium hover:bg-gemini-hover transition-colors">
+                登录
+            </a>
+        </div>
+        {% else %}
+        <div class="flex justify-center">
+            <a href="/blog/new" class="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full bg-gemini-accent text-gemini-accent-dark font-medium hover:bg-gemini-accent/80 transition-colors">
+                <i data-lucide="pen-line" class="w-5 h-5"></i>
+                写篇文章
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Blog List Section -->
+<section>
+    <div class="flex items-center justify-between mb-6">
+        <h2 class="text-xl font-semibold text-gemini-text">最新文章</h2>
+    </div>
+    
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="blogGrid">
+        <!-- Loading state -->
+        <div class="col-span-full flex justify-center py-12">
+            <div class="w-8 h-8 border-4 border-gemini-accent border-t-transparent rounded-full animate-spin"></div>
+        </div>
+    </div>
+    
+    <div id="loadMore" class="hidden text-center mt-8">
+        <button id="loadMoreBtn" class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-white text-gemini-text-secondary font-medium shadow-sm hover:bg-gemini-hover transition-colors">
+            <i data-lucide="chevrons-down" class="w-4 h-4"></i>
+            加载更多
+        </button>
+    </div>
+</section>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(function() { lucide.createIcons(); }, 100);
+    });
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentPage = 1;
+let isLoading = false;
+let hasMore = true;
+let currentSearch = '';
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Get initial search from URL
+    const urlParams = new URLSearchParams(window.location.search);
+    currentSearch = urlParams.get('search') || '';
+    
+    loadBlogs();
+    
+    document.getElementById('loadMoreBtn').addEventListener('click', () => {
+        currentPage++;
+        loadBlogs();
+    });
+});
+
+// Global search function that can be called from navbar
+window.searchBlogs = function(query) {
+    currentSearch = query;
+    currentPage = 1;
+    hasMore = true;
+    
+    // Update URL without refresh
+    const newUrl = query ? `/?search=${encodeURIComponent(query)}` : '/';
+    history.pushState({}, '', newUrl);
+    
+    loadBlogs();
+};
+
+async function loadBlogs() {
+    if (isLoading) return;
+    if (!hasMore && currentPage > 1) return;
+    
+    isLoading = true;
+    const blogGrid = document.getElementById('blogGrid');
+    const loadMore = document.getElementById('loadMore');
+    const search = currentSearch;
+    
+    try {
+        let url = `/blogs?page=${currentPage}&page_size=12`;
+        if (search) {
+            url += `&search=${encodeURIComponent(search)}`;
+        }
+        
+        const blogs = await fetchAPI(url);
+        
+        if (currentPage === 1) {
+            blogGrid.innerHTML = '';
+        }
+        
+        if (blogs.length === 0) {
+            hasMore = false;
+            if (currentPage === 1) {
+                if (search) {
+                    blogGrid.innerHTML = `
+                        <div class="col-span-full flex flex-col items-center justify-center py-16 text-center">
+                            <div class="w-16 h-16 rounded-full bg-gemini-accent/30 flex items-center justify-center mb-4">
+                                <svg class="w-8 h-8 text-gemini-accent-dark/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                                </svg>
+                            </div>
+                            <h3 class="text-lg font-medium text-gemini-text mb-1">未找到相关文章</h3>
+                            <p class="text-sm text-gemini-text-secondary mb-2">搜索 "<span class="font-medium text-gemini-text">${escapeHtml(search)}</span>" 暂无结果</p>
+                            <p class="text-xs text-gemini-text-secondary/60">请尝试其他关键词</p>
+                        </div>
+                    `;
+                } else {
+                    showEmpty(blogGrid, '暂无文章', 'fas fa-newspaper');
+                }
+            }
+            loadMore.style.display = 'none';
+        } else {
+            blogs.forEach(blog => {
+                blogGrid.innerHTML += createBlogCard(blog);
+            });
+            
+            if (blogs.length < 12) {
+                hasMore = false;
+                loadMore.style.display = 'none';
+            } else {
+                loadMore.style.display = 'block';
+            }
+        }
+    } catch (error) {
+        showToast(error.message, 'error');
+    } finally {
+        isLoading = false;
+    }
+}
+</script>
+{% endblock %}

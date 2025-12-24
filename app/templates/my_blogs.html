@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}我的文章 - BlogHub{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-bold text-gemini-text">我的文章</h1>
+            <p class="text-gemini-text-secondary mt-1">管理您发布的所有文章</p>
+        </div>
+        <a href="/blog/new" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gemini-accent text-gemini-accent-dark font-medium hover:bg-gemini-accent/80 transition-colors">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            写文章
+        </a>
+    </div>
+    
+    <div id="blogList" class="space-y-4">
+        <div class="flex justify-center py-12">
+            <div class="w-8 h-8 border-4 border-gemini-accent border-t-transparent rounded-full animate-spin"></div>
+        </div>
+    </div>
+</div>
+<script>document.addEventListener('DOMContentLoaded', function() { lucide.createIcons(); });</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    const user = await checkAuth();
+    if (!user) {
+        showToast('请先登录', 'warning');
+        window.location.href = '/login';
+        return;
+    }
+    
+    loadMyBlogs();
+});
+
+async function loadMyBlogs() {
+    const container = document.getElementById('blogList');
+    
+    try {
+        const blogs = await fetchAPI('/blogs/my');
+        
+        if (blogs.length === 0) {
+            container.innerHTML = `
+                <div class="flex flex-col items-center justify-center py-16 text-center">
+                    <div class="w-16 h-16 rounded-full bg-gemini-accent/30 flex items-center justify-center mb-4">
+                        <svg class="w-8 h-8 text-gemini-accent-dark/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-medium text-gemini-text mb-1">还没有文章</h3>
+                    <p class="text-sm text-gemini-text-secondary mb-6">开始创作您的第一篇文章吧</p>
+                    <a href="/blog/new" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gemini-accent text-gemini-accent-dark font-medium hover:bg-gemini-accent/80 transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                        写文章
+                    </a>
+                </div>
+            `;
+        } else {
+            container.innerHTML = blogs.map(blog => createBlogManageCard(blog)).join('');
+        }
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function deleteBlog(blogId, event) {
+    event.stopPropagation();
+    
+    if (!confirm('确定要删除这篇文章吗？此操作不可恢复。')) return;
+    
+    try {
+        await fetchAPI(`/blogs/${blogId}`, {
+            method: 'DELETE'
+        });
+        
+        showToast('文章已删除', 'success');
+        loadMyBlogs();
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+</script>
+{% endblock %}

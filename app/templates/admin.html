@@ -1,0 +1,400 @@
+{% extends "base.html" %}
+
+{% block title %}管理后台 - BlogHub{% endblock %}
+
+{% block content %}
+<div id="adminContent">
+    <div class="flex justify-center py-12">
+        <div class="w-8 h-8 border-4 border-gemini-accent border-t-transparent rounded-full animate-spin"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    const user = await checkAuth();
+    if (!user || !user.is_admin) {
+        showToast('无权访问管理后台', 'error');
+        window.location.href = '/';
+        return;
+    }
+    
+    initAdmin();
+});
+
+let currentTab = 'overview';
+
+async function initAdmin() {
+    const container = document.getElementById('adminContent');
+    
+    container.innerHTML = `
+        <div class="mb-6">
+            <h1 class="text-2xl font-bold text-gemini-text">管理后台</h1>
+            <p class="text-gemini-text-secondary mt-1">管理用户、文章和评论</p>
+        </div>
+        
+        <!-- Tabs -->
+        <div class="flex flex-wrap gap-2 mb-6">
+            <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn px-4 py-2 rounded-full text-sm font-medium transition-colors bg-gemini-accent text-gemini-accent-dark">
+                概览
+            </button>
+            <button onclick="switchTab('users')" id="tab-users" class="tab-btn px-4 py-2 rounded-full text-sm font-medium transition-colors bg-gemini-bg text-gemini-text-secondary hover:bg-gemini-hover">
+                用户管理
+            </button>
+            <button onclick="switchTab('blogs')" id="tab-blogs" class="tab-btn px-4 py-2 rounded-full text-sm font-medium transition-colors bg-gemini-bg text-gemini-text-secondary hover:bg-gemini-hover">
+                文章管理
+            </button>
+            <button onclick="switchTab('comments')" id="tab-comments" class="tab-btn px-4 py-2 rounded-full text-sm font-medium transition-colors bg-gemini-bg text-gemini-text-secondary hover:bg-gemini-hover">
+                评论管理
+            </button>
+        </div>
+        
+        <!-- Content Area -->
+        <div id="tabContent" class="bg-white rounded-[2rem] shadow-sm p-6 md:p-8">
+            <div class="flex justify-center py-8">
+                <div class="w-6 h-6 border-3 border-gemini-accent border-t-transparent rounded-full animate-spin"></div>
+            </div>
+        </div>
+    `;
+    
+    loadOverview();
+}
+
+function switchTab(tab) {
+    currentTab = tab;
+    
+    // Update tab buttons
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.className = 'tab-btn px-4 py-2 rounded-full text-sm font-medium transition-colors bg-gemini-bg text-gemini-text-secondary hover:bg-gemini-hover';
+    });
+    document.getElementById(`tab-${tab}`).className = 'tab-btn px-4 py-2 rounded-full text-sm font-medium transition-colors bg-gemini-accent text-gemini-accent-dark';
+    
+    // Load content
+    switch(tab) {
+        case 'overview': loadOverview(); break;
+        case 'users': loadUsers(); break;
+        case 'blogs': loadBlogs(); break;
+        case 'comments': loadComments(); break;
+    }
+}
+
+async function loadOverview() {
+    const content = document.getElementById('tabContent');
+    content.innerHTML = '<div class="flex justify-center py-8"><div class="w-6 h-6 border-3 border-gemini-accent border-t-transparent rounded-full animate-spin"></div></div>';
+    
+    try {
+        const stats = await fetchAPI('/admin/stats');
+        
+        content.innerHTML = `
+            <h2 class="text-lg font-semibold text-gemini-text mb-6">数据概览</h2>
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div class="bg-gemini-bg rounded-2xl p-4 text-center">
+                    <p class="text-3xl font-bold text-gemini-accent-dark">${stats.total_users}</p>
+                    <p class="text-sm text-gemini-text-secondary mt-1">用户数</p>
+                </div>
+                <div class="bg-gemini-bg rounded-2xl p-4 text-center">
+                    <p class="text-3xl font-bold text-gemini-accent-dark">${stats.total_blogs}</p>
+                    <p class="text-sm text-gemini-text-secondary mt-1">文章数</p>
+                </div>
+                <div class="bg-gemini-bg rounded-2xl p-4 text-center">
+                    <p class="text-3xl font-bold text-gemini-accent-dark">${stats.total_comments}</p>
+                    <p class="text-sm text-gemini-text-secondary mt-1">评论数</p>
+                </div>
+                <div class="bg-gemini-bg rounded-2xl p-4 text-center">
+                    <p class="text-3xl font-bold text-gemini-accent-dark">${stats.total_likes}</p>
+                    <p class="text-sm text-gemini-text-secondary mt-1">点赞数</p>
+                </div>
+                <div class="bg-gemini-bg rounded-2xl p-4 text-center">
+                    <p class="text-3xl font-bold text-gemini-accent-dark">${stats.total_tags}</p>
+                    <p class="text-sm text-gemini-text-secondary mt-1">标签数</p>
+                </div>
+            </div>
+        `;
+    } catch (error) {
+        content.innerHTML = `<p class="text-red-500">加载失败: ${error.message}</p>`;
+    }
+}
+
+async function loadUsers(search = '') {
+    const content = document.getElementById('tabContent');
+    content.innerHTML = '<div class="flex justify-center py-8"><div class="w-6 h-6 border-3 border-gemini-accent border-t-transparent rounded-full animate-spin"></div></div>';
+    
+    try {
+        const url = search ? `/admin/users?search=${encodeURIComponent(search)}` : '/admin/users';
+        const users = await fetchAPI(url);
+        
+        content.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                <h2 class="text-lg font-semibold text-gemini-text">用户管理</h2>
+                <div class="relative">
+                    <input type="text" id="userSearch" placeholder="搜索用户..." 
+                           class="pl-10 pr-4 py-2 bg-gemini-bg rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-gemini-accent"
+                           value="${escapeHtml(search)}"
+                           onkeydown="if(event.key==='Enter')loadUsers(this.value)">
+                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gemini-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-gray-100">
+                            <th class="text-left py-3 px-2 font-medium text-gemini-text-secondary">用户</th>
+                            <th class="text-left py-3 px-2 font-medium text-gemini-text-secondary">邮箱</th>
+                            <th class="text-center py-3 px-2 font-medium text-gemini-text-secondary">文章</th>
+                            <th class="text-center py-3 px-2 font-medium text-gemini-text-secondary">评论</th>
+                            <th class="text-center py-3 px-2 font-medium text-gemini-text-secondary">状态</th>
+                            <th class="text-center py-3 px-2 font-medium text-gemini-text-secondary">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${users.map(user => `
+                            <tr class="border-b border-gray-50 hover:bg-gemini-bg/50">
+                                <td class="py-3 px-2">
+                                    <div class="flex items-center gap-2">
+                                        <img src="${user.avatar}" class="w-8 h-8 rounded-full object-cover">
+                                        <div>
+                                            <p class="font-medium text-gemini-text">${escapeHtml(user.username)}</p>
+                                            ${user.is_admin ? '<span class="text-xs text-gemini-accent-dark bg-gemini-accent px-1.5 py-0.5 rounded">管理员</span>' : ''}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="py-3 px-2 text-gemini-text-secondary">${escapeHtml(user.email)}</td>
+                                <td class="py-3 px-2 text-center">${user.blog_count}</td>
+                                <td class="py-3 px-2 text-center">${user.comment_count}</td>
+                                <td class="py-3 px-2 text-center">
+                                    <span class="${user.is_active ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'} px-2 py-0.5 rounded-full text-xs">
+                                        ${user.is_active ? '正常' : '禁用'}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button onclick="toggleUserAdmin(${user.id})" class="p-1.5 rounded-lg hover:bg-gemini-hover transition-colors" title="${user.is_admin ? '取消管理员' : '设为管理员'}">
+                                            <svg class="w-4 h-4 ${user.is_admin ? 'text-gemini-accent-dark' : 'text-gemini-text-secondary'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                                        </button>
+                                        <button onclick="toggleUserActive(${user.id})" class="p-1.5 rounded-lg hover:bg-gemini-hover transition-colors" title="${user.is_active ? '禁用用户' : '启用用户'}">
+                                            <svg class="w-4 h-4 ${user.is_active ? 'text-green-600' : 'text-red-600'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${user.is_active ? 'M5 13l4 4L19 7' : 'M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636'}"></path></svg>
+                                        </button>
+                                        <button onclick="deleteUser(${user.id})" class="p-1.5 rounded-lg hover:bg-red-50 transition-colors" title="删除用户">
+                                            <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+            ${users.length === 0 ? '<p class="text-center text-gemini-text-secondary py-8">暂无用户</p>' : ''}
+        `;
+    } catch (error) {
+        content.innerHTML = `<p class="text-red-500">加载失败: ${error.message}</p>`;
+    }
+}
+
+async function loadBlogs(search = '') {
+    const content = document.getElementById('tabContent');
+    content.innerHTML = '<div class="flex justify-center py-8"><div class="w-6 h-6 border-3 border-gemini-accent border-t-transparent rounded-full animate-spin"></div></div>';
+    
+    try {
+        const url = search ? `/admin/blogs?search=${encodeURIComponent(search)}` : '/admin/blogs';
+        const blogs = await fetchAPI(url);
+        
+        content.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                <h2 class="text-lg font-semibold text-gemini-text">文章管理</h2>
+                <div class="relative">
+                    <input type="text" id="blogSearch" placeholder="搜索文章..." 
+                           class="pl-10 pr-4 py-2 bg-gemini-bg rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-gemini-accent"
+                           value="${escapeHtml(search)}"
+                           onkeydown="if(event.key==='Enter')loadBlogs(this.value)">
+                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gemini-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-gray-100">
+                            <th class="text-left py-3 px-2 font-medium text-gemini-text-secondary">标题</th>
+                            <th class="text-left py-3 px-2 font-medium text-gemini-text-secondary">作者</th>
+                            <th class="text-center py-3 px-2 font-medium text-gemini-text-secondary">浏览</th>
+                            <th class="text-center py-3 px-2 font-medium text-gemini-text-secondary">点赞</th>
+                            <th class="text-center py-3 px-2 font-medium text-gemini-text-secondary">评论</th>
+                            <th class="text-center py-3 px-2 font-medium text-gemini-text-secondary">状态</th>
+                            <th class="text-center py-3 px-2 font-medium text-gemini-text-secondary">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${blogs.map(blog => `
+                            <tr class="border-b border-gray-50 hover:bg-gemini-bg/50">
+                                <td class="py-3 px-2">
+                                    <a href="/blog/${blog.id}" class="font-medium text-gemini-text hover:text-gemini-accent-dark" target="_blank">
+                                        ${escapeHtml(blog.title.length > 30 ? blog.title.substring(0, 30) + '...' : blog.title)}
+                                    </a>
+                                </td>
+                                <td class="py-3 px-2 text-gemini-text-secondary">${escapeHtml(blog.author_username)}</td>
+                                <td class="py-3 px-2 text-center">${blog.view_count}</td>
+                                <td class="py-3 px-2 text-center">${blog.like_count}</td>
+                                <td class="py-3 px-2 text-center">${blog.comment_count}</td>
+                                <td class="py-3 px-2 text-center">
+                                    <span class="${blog.is_published ? 'text-green-600 bg-green-50' : 'text-orange-600 bg-orange-50'} px-2 py-0.5 rounded-full text-xs">
+                                        ${blog.is_published ? '已发布' : '草稿'}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-2">
+                                    <div class="flex items-center justify-center gap-1">
+                                        <button onclick="toggleBlogPublish(${blog.id})" class="p-1.5 rounded-lg hover:bg-gemini-hover transition-colors" title="${blog.is_published ? '取消发布' : '发布'}">
+                                            <svg class="w-4 h-4 ${blog.is_published ? 'text-green-600' : 'text-orange-600'}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        </button>
+                                        <button onclick="deleteBlog(${blog.id})" class="p-1.5 rounded-lg hover:bg-red-50 transition-colors" title="删除文章">
+                                            <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+            ${blogs.length === 0 ? '<p class="text-center text-gemini-text-secondary py-8">暂无文章</p>' : ''}
+        `;
+    } catch (error) {
+        content.innerHTML = `<p class="text-red-500">加载失败: ${error.message}</p>`;
+    }
+}
+
+async function loadComments(search = '') {
+    const content = document.getElementById('tabContent');
+    content.innerHTML = '<div class="flex justify-center py-8"><div class="w-6 h-6 border-3 border-gemini-accent border-t-transparent rounded-full animate-spin"></div></div>';
+    
+    try {
+        const url = search ? `/admin/comments?search=${encodeURIComponent(search)}` : '/admin/comments';
+        const comments = await fetchAPI(url);
+        
+        content.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                <h2 class="text-lg font-semibold text-gemini-text">评论管理</h2>
+                <div class="relative">
+                    <input type="text" id="commentSearch" placeholder="搜索评论..." 
+                           class="pl-10 pr-4 py-2 bg-gemini-bg rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-gemini-accent"
+                           value="${escapeHtml(search)}"
+                           onkeydown="if(event.key==='Enter')loadComments(this.value)">
+                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gemini-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-gray-100">
+                            <th class="text-left py-3 px-2 font-medium text-gemini-text-secondary">内容</th>
+                            <th class="text-left py-3 px-2 font-medium text-gemini-text-secondary">文章</th>
+                            <th class="text-left py-3 px-2 font-medium text-gemini-text-secondary">作者</th>
+                            <th class="text-left py-3 px-2 font-medium text-gemini-text-secondary">时间</th>
+                            <th class="text-center py-3 px-2 font-medium text-gemini-text-secondary">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${comments.map(comment => `
+                            <tr class="border-b border-gray-50 hover:bg-gemini-bg/50">
+                                <td class="py-3 px-2 text-gemini-text max-w-xs truncate">${escapeHtml(comment.content)}</td>
+                                <td class="py-3 px-2">
+                                    <a href="/blog/${comment.blog_id}" class="text-gemini-accent-dark hover:underline" target="_blank">
+                                        ${escapeHtml(comment.blog_title.length > 20 ? comment.blog_title.substring(0, 20) + '...' : comment.blog_title)}
+                                    </a>
+                                </td>
+                                <td class="py-3 px-2 text-gemini-text-secondary">${escapeHtml(comment.author_username)}</td>
+                                <td class="py-3 px-2 text-gemini-text-secondary text-xs">${formatDate(comment.created_at)}</td>
+                                <td class="py-3 px-2">
+                                    <div class="flex items-center justify-center">
+                                        <button onclick="deleteComment(${comment.id})" class="p-1.5 rounded-lg hover:bg-red-50 transition-colors" title="删除评论">
+                                            <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+            ${comments.length === 0 ? '<p class="text-center text-gemini-text-secondary py-8">暂无评论</p>' : ''}
+        `;
+    } catch (error) {
+        content.innerHTML = `<p class="text-red-500">加载失败: ${error.message}</p>`;
+    }
+}
+
+// Action functions
+async function toggleUserAdmin(userId) {
+    if (!confirm('确定要修改此用户的管理员状态吗？')) return;
+    
+    try {
+        await fetchAPI(`/admin/users/${userId}/toggle-admin`, { method: 'PUT' });
+        showToast('用户状态已更新', 'success');
+        loadUsers(document.getElementById('userSearch')?.value || '');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function toggleUserActive(userId) {
+    if (!confirm('确定要修改此用户的启用状态吗？')) return;
+    
+    try {
+        await fetchAPI(`/admin/users/${userId}/toggle-active`, { method: 'PUT' });
+        showToast('用户状态已更新', 'success');
+        loadUsers(document.getElementById('userSearch')?.value || '');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function deleteUser(userId) {
+    if (!confirm('确定要删除此用户吗？此操作不可恢复，用户的所有文章和评论也将被删除。')) return;
+    
+    try {
+        await fetchAPI(`/admin/users/${userId}`, { method: 'DELETE' });
+        showToast('用户已删除', 'success');
+        loadUsers(document.getElementById('userSearch')?.value || '');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function toggleBlogPublish(blogId) {
+    try {
+        await fetchAPI(`/admin/blogs/${blogId}/toggle-publish`, { method: 'PUT' });
+        showToast('文章状态已更新', 'success');
+        loadBlogs(document.getElementById('blogSearch')?.value || '');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function deleteBlog(blogId) {
+    if (!confirm('确定要删除此文章吗？此操作不可恢复。')) return;
+    
+    try {
+        await fetchAPI(`/admin/blogs/${blogId}`, { method: 'DELETE' });
+        showToast('文章已删除', 'success');
+        loadBlogs(document.getElementById('blogSearch')?.value || '');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function deleteComment(commentId) {
+    if (!confirm('确定要删除此评论吗？此操作不可恢复。')) return;
+    
+    try {
+        await fetchAPI(`/admin/comments/${commentId}`, { method: 'DELETE' });
+        showToast('评论已删除', 'success');
+        loadComments(document.getElementById('commentSearch')?.value || '');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+</script>
+{% endblock %}

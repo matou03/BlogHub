@@ -1,0 +1,479 @@
+{% extends "base.html" %}
+
+{% block title %}{% if blog_id %}编辑文章{% else %}写文章{% endif %} - BlogHub{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <div class="mb-6">
+        <h1 class="text-2xl font-bold text-gemini-text" id="editorTitle">{% if blog_id %}编辑文章{% else %}写文章{% endif %}</h1>
+    </div>
+
+    <div class="bg-white rounded-[2rem] shadow-sm p-6 md:p-8">
+        <input type="text" id="blogTitle"
+               class="w-full text-2xl font-bold text-gemini-text placeholder:text-gemini-text-secondary/40 border-0 focus:outline-none mb-6"
+               placeholder="输入文章标题...">
+
+        <div class="space-y-5">
+            <div>
+                <label class="block text-sm font-medium text-gemini-text mb-2">文章摘要（选填）</label>
+                <textarea id="blogSummary"
+                          class="w-full px-4 py-3 bg-gemini-bg rounded-2xl border-0 text-gemini-text placeholder:text-gemini-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-gemini-accent resize-none"
+                          rows="2"
+                          placeholder="简要描述文章内容..."></textarea>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gemini-text mb-2">封面图片</label>
+                <div class="flex gap-3">
+                    <input type="text" id="blogCover"
+                           class="flex-1 px-4 py-3 bg-gemini-bg rounded-2xl border-0 text-gemini-text placeholder:text-gemini-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-gemini-accent"
+                           placeholder="图片链接或点击上传">
+                    <label class="inline-flex items-center gap-2 px-4 py-3 bg-gemini-bg rounded-2xl text-gemini-text-secondary cursor-pointer hover:bg-gemini-hover transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                        <span>上传</span>
+                        <input type="file" id="coverFile" accept="image/*" class="hidden" onchange="uploadCover(this)">
+                    </label>
+                </div>
+                <div id="coverPreview" class="mt-3 hidden">
+                    <img id="coverPreviewImg" class="w-full h-48 object-cover rounded-2xl cursor-pointer hover:opacity-90 transition-opacity" onclick="openLightbox(this.src)" title="点击查看大图">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gemini-text mb-2">标签</label>
+                <div id="tagContainer" class="flex flex-wrap gap-2 mb-3">
+                    <!-- Tags will be loaded here -->
+                </div>
+                <form onsubmit="event.preventDefault(); createNewTag();" class="flex gap-2">
+                    <input type="text" id="newTagInput"
+                           autocomplete="off"
+                           class="flex-1 px-4 py-2 bg-gemini-bg rounded-full border-0 text-sm text-gemini-text placeholder:text-gemini-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-gemini-accent"
+                           placeholder="输入新标签名称...">
+                    <button type="submit"
+                            class="px-4 py-2 rounded-full bg-gemini-accent text-gemini-accent-dark text-sm font-medium hover:bg-gemini-accent/80 transition-colors">
+                        添加
+                    </button>
+                </form>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gemini-text mb-2">文章内容 <span class="text-gemini-text-secondary/60 font-normal">(支持 Markdown 语法)</span></label>
+
+                <!-- Markdown Toolbar -->
+                <div class="flex flex-wrap items-center gap-1 mb-2 p-2 bg-gemini-bg rounded-xl">
+                    <button type="button" onclick="insertMarkdown('**', '**')" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="粗体">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 4h8a4 4 0 014 4 4 4 0 01-4 4H6z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 12h9a4 4 0 014 4 4 4 0 01-4 4H6z"></path></svg>
+                    </button>
+                    <button type="button" onclick="insertMarkdown('*', '*')" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="斜体">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 4h4m-2 0v16m-4 0h8"></path></svg>
+                    </button>
+                    <button type="button" onclick="insertMarkdown('~~', '~~')" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="删除线">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v7m0 5v4M4 12h16"></path></svg>
+                    </button>
+                    <div class="w-px h-5 bg-gray-300 mx-1"></div>
+                    <button type="button" onclick="insertMarkdown('# ', '')" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="标题">
+                        <span class="text-sm font-bold">H</span>
+                    </button>
+                    <button type="button" onclick="insertMarkdown('> ', '')" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="引用">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                    </button>
+                    <button type="button" onclick="insertMarkdown('`', '`')" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="行内代码">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                    </button>
+                    <button type="button" onclick="insertCodeBlock()" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="代码块">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+                    </button>
+                    <div class="w-px h-5 bg-gray-300 mx-1"></div>
+                    <button type="button" onclick="insertMarkdown('- ', '')" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="无序列表">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                    </button>
+                    <button type="button" onclick="insertMarkdown('1. ', '')" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="有序列表">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"></path></svg>
+                    </button>
+                    <button type="button" onclick="insertMarkdown('[', '](url)')" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="链接">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
+                    </button>
+                    <button type="button" onclick="insertMarkdown('![alt](', ')')" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="图片">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    </button>
+                    <div class="w-px h-5 bg-gray-300 mx-1"></div>
+                    <button type="button" onclick="insertMarkdown('---\n', '')" class="p-2 rounded-lg hover:bg-gemini-hover transition-colors" title="分割线">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
+                    </button>
+                    <div class="flex-1"></div>
+                    <button type="button" onclick="togglePreview()" id="previewToggle" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gemini-accent/50 hover:bg-gemini-accent transition-colors text-sm font-medium">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                        <span id="previewBtnText">预览</span>
+                    </button>
+                </div>
+
+                <!-- Editor and Preview Container -->
+                <div class="relative">
+                    <textarea id="blogContent"
+                              class="w-full px-4 py-3 bg-gemini-bg rounded-2xl border-0 text-gemini-text placeholder:text-gemini-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-gemini-accent resize-none font-mono text-sm"
+                              rows="18"
+                              placeholder="开始写作... 支持 Markdown 语法"
+                              oninput="updatePreview()"></textarea>
+                    <div id="markdownPreview" class="hidden w-full min-h-[450px] px-4 py-3 bg-gemini-bg rounded-2xl overflow-auto markdown-body"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-4 mt-8 pt-6 border-t border-gray-100">
+            <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="isPublished" checked
+                       class="w-5 h-5 rounded-lg border-gray-300 text-gemini-accent-dark focus:ring-gemini-accent">
+                <span class="text-sm text-gemini-text-secondary">公开发布</span>
+            </label>
+
+            <div class="flex gap-3">
+                <button onclick="window.history.back()"
+                        class="px-5 py-2.5 rounded-full bg-gemini-bg text-gemini-text-secondary font-medium hover:bg-gemini-hover transition-colors">
+                    取消
+                </button>
+                <button id="submitBtn" onclick="submitBlog()"
+                        class="px-6 py-2.5 rounded-full bg-gemini-accent text-gemini-accent-dark font-medium hover:bg-gemini-accent/80 transition-colors">
+                    {% if blog_id %}保存修改{% else %}发布文章{% endif %}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const blogId = {% if blog_id %}{{ blog_id }}{% else %}null{% endif %};
+let isSubmitting = false;
+let allTags = [];
+let selectedTagIds = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const user = await checkAuth();
+    if (!user) {
+        showToast('请先登录', 'warning');
+        window.location.href = '/login';
+        return;
+    }
+
+    // Load tags first
+    await loadTags();
+
+    if (blogId) {
+        loadBlog();
+    }
+
+    // Watch cover input for preview
+    document.getElementById('blogCover').addEventListener('input', function() {
+        updateCoverPreview(this.value);
+    });
+
+});
+
+async function loadTags() {
+    try {
+        allTags = await fetchAPI('/tags');
+        renderTags();
+    } catch (error) {
+        console.error('Failed to load tags:', error);
+    }
+}
+
+function renderTags() {
+    const container = document.getElementById('tagContainer');
+    if (allTags.length === 0) {
+        container.innerHTML = '<span class="text-sm text-gemini-text-secondary/60">暂无标签，可添加新标签</span>';
+        return;
+    }
+
+    container.innerHTML = allTags.map(tag => `
+        <button type="button" onclick="toggleTag(${tag.id})"
+                class="px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${selectedTagIds.includes(tag.id) ? 'bg-gemini-accent text-gemini-accent-dark' : 'bg-gemini-bg text-gemini-text-secondary hover:bg-gemini-hover'}">
+            ${escapeHtml(tag.name)}
+        </button>
+    `).join('');
+}
+
+function toggleTag(tagId) {
+    const index = selectedTagIds.indexOf(tagId);
+    if (index > -1) {
+        selectedTagIds.splice(index, 1);
+    } else {
+        selectedTagIds.push(tagId);
+    }
+    renderTags();
+}
+
+async function createNewTag() {
+    const input = document.getElementById('newTagInput');
+    const name = input.value.trim();
+    if (!name) return;
+
+    try {
+        const tag = await fetchAPI('/tags', {
+            method: 'POST',
+            body: JSON.stringify({ name })
+        });
+
+        allTags.push(tag);
+        selectedTagIds.push(tag.id);
+        input.value = '';
+        renderTags();
+        showToast('标签已添加', 'success');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+function updateCoverPreview(url) {
+    const preview = document.getElementById('coverPreview');
+    const img = document.getElementById('coverPreviewImg');
+    if (url) {
+        img.src = url;
+        preview.classList.remove('hidden');
+    } else {
+        preview.classList.add('hidden');
+    }
+}
+
+async function uploadCover(input) {
+    if (!input.files || !input.files[0]) return;
+
+    const file = input.files[0];
+
+    // Validate file size (max 5MB)
+    if (file.size > 30 * 1024 * 1024) {
+        showToast('文件大小不能超过 30MB', 'error');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        showToast('正在上传封面...', 'info');
+
+        const token = getToken();
+        const response = await fetch('/api/upload/cover', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            },
+            body: formData
+        });
+
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || '上传失败');
+        }
+
+        const result = await response.json();
+
+        // Update cover input and preview
+        document.getElementById('blogCover').value = result.url;
+        updateCoverPreview(result.url);
+
+        showToast('封面上传成功', 'success');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function loadBlog() {
+    try {
+        const blog = await fetchAPI(`/blogs/${blogId}`);
+
+        if (blog.author_id !== currentUser.id) {
+            showToast('无权编辑此文章', 'error');
+            window.location.href = '/';
+            return;
+        }
+
+        document.getElementById('blogTitle').value = blog.title;
+        document.getElementById('blogSummary').value = blog.summary || '';
+        document.getElementById('blogCover').value = blog.cover_image || '';
+        document.getElementById('blogContent').value = blog.content;
+        document.getElementById('isPublished').checked = blog.is_published;
+
+        // Load selected tags
+        if (blog.tags && blog.tags.length > 0) {
+            selectedTagIds = blog.tags.map(t => t.id);
+            renderTags();
+        }
+
+        // Show cover preview if exists
+        if (blog.cover_image) {
+            updateCoverPreview(blog.cover_image);
+        }
+    } catch (error) {
+        showToast(error.message, 'error');
+        window.location.href = '/';
+    }
+}
+
+async function submitBlog() {
+    if (isSubmitting) return;
+
+    const title = document.getElementById('blogTitle').value.trim();
+    const summary = document.getElementById('blogSummary').value.trim();
+    const cover_image = document.getElementById('blogCover').value.trim();
+    const content = document.getElementById('blogContent').value.trim();
+    const is_published = document.getElementById('isPublished').checked;
+
+    if (!title) {
+        showToast('请输入文章标题', 'warning');
+        return;
+    }
+
+    if (!content) {
+        showToast('请输入文章内容', 'warning');
+        return;
+    }
+
+    isSubmitting = true;
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = '保存中...';
+
+    try {
+        const data = {
+            title,
+            summary,
+            cover_image,
+            content,
+            is_published,
+            tag_ids: selectedTagIds
+        };
+
+        let response;
+        if (blogId) {
+            response = await fetchAPI(`/blogs/${blogId}`, {
+                method: 'PUT',
+                body: JSON.stringify(data)
+            });
+            showToast('文章已更新', 'success');
+        } else {
+            response = await fetchAPI('/blogs', {
+                method: 'POST',
+                body: JSON.stringify(data)
+            });
+            showToast('文章发布成功', 'success');
+        }
+
+        setTimeout(() => {
+            window.location.href = `/blog/${response.id}`;
+        }, 500);
+    } catch (error) {
+        showToast(error.message, 'error');
+        isSubmitting = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = blogId ? '保存修改' : '发布文章';
+    }
+}
+
+// Markdown Editor Functions
+let isPreviewMode = false;
+
+function initMarked() {
+    if (typeof marked !== 'undefined') {
+        marked.setOptions({
+            breaks: true,
+            gfm: true,
+            highlight: function(code, lang) {
+                if (typeof hljs !== 'undefined' && lang && hljs.getLanguage(lang)) {
+                    try {
+                        return hljs.highlight(code, { language: lang }).value;
+                    } catch (e) {}
+                }
+                return code;
+            }
+        });
+    }
+}
+
+function insertMarkdown(before, after) {
+    const textarea = document.getElementById('blogContent');
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const text = textarea.value;
+    const selectedText = text.substring(start, end);
+
+    const newText = text.substring(0, start) + before + selectedText + after + text.substring(end);
+    textarea.value = newText;
+
+    // Set cursor position
+    const cursorPos = start + before.length + selectedText.length;
+    textarea.focus();
+    textarea.setSelectionRange(cursorPos, cursorPos);
+
+    updatePreview();
+}
+
+function insertCodeBlock() {
+    const textarea = document.getElementById('blogContent');
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const text = textarea.value;
+    const selectedText = text.substring(start, end);
+
+    const codeBlock = '\n```\n' + selectedText + '\n```\n';
+    const newText = text.substring(0, start) + codeBlock + text.substring(end);
+    textarea.value = newText;
+
+    // Position cursor after first ```
+    const cursorPos = start + 4;
+    textarea.focus();
+    textarea.setSelectionRange(cursorPos, cursorPos);
+
+    updatePreview();
+}
+
+function togglePreview() {
+    const textarea = document.getElementById('blogContent');
+    const preview = document.getElementById('markdownPreview');
+    const btnText = document.getElementById('previewBtnText');
+    const toggleBtn = document.getElementById('previewToggle');
+
+    isPreviewMode = !isPreviewMode;
+
+    if (isPreviewMode) {
+        initMarked();
+        const content = textarea.value;
+        preview.innerHTML = marked.parse(content);
+        // Apply syntax highlighting to code blocks
+        preview.querySelectorAll('pre code').forEach((block) => {
+            if (typeof hljs !== 'undefined') {
+                hljs.highlightElement(block);
+            }
+        });
+        textarea.classList.add('hidden');
+        preview.classList.remove('hidden');
+        btnText.textContent = '编辑';
+        toggleBtn.classList.add('bg-gemini-accent');
+        toggleBtn.classList.remove('bg-gemini-accent/50');
+    } else {
+        textarea.classList.remove('hidden');
+        preview.classList.add('hidden');
+        btnText.textContent = '预览';
+        toggleBtn.classList.remove('bg-gemini-accent');
+        toggleBtn.classList.add('bg-gemini-accent/50');
+    }
+}
+
+function updatePreview() {
+    if (isPreviewMode) {
+        initMarked();
+        const textarea = document.getElementById('blogContent');
+        const preview = document.getElementById('markdownPreview');
+        preview.innerHTML = marked.parse(textarea.value);
+        preview.querySelectorAll('pre code').forEach((block) => {
+            if (typeof hljs !== 'undefined') {
+                hljs.highlightElement(block);
+            }
+        });
+    }
+}
+</script>
+{% endblock %}

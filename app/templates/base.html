@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}BlogHub{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Markdown support -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/core.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/javascript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/python.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/java.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/css.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/xml.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/sql.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/bash.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/json.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/typescript.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/languages/go.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'gemini-bg': '#f0f4f9',
+                        'gemini-surface': '#ffffff',
+                        'gemini-text': '#1f1f1f',
+                        'gemini-text-secondary': '#444746',
+                        'gemini-accent': '#d3e3fd',
+                        'gemini-accent-dark': '#041e49',
+                        'gemini-hover': 'rgba(0, 0, 0, 0.04)',
+                        'gemini-selected': '#eef4ff',
+                    },
+                    fontFamily: {
+                        'sans': ['Inter', 'Noto Sans SC', 'system-ui', 'sans-serif'],
+                    },
+                    borderRadius: {
+                        '2xl': '1rem',
+                        '3xl': '1.5rem',
+                        '4xl': '2rem',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f0f4f9; }
+        /* Markdown content styles */
+        .markdown-body { line-height: 1.8; }
+        .markdown-body h1 { font-size: 1.75rem; font-weight: 700; margin: 1.5rem 0 1rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.5rem; }
+        .markdown-body h2 { font-size: 1.5rem; font-weight: 600; margin: 1.25rem 0 0.75rem; }
+        .markdown-body h3 { font-size: 1.25rem; font-weight: 600; margin: 1rem 0 0.5rem; }
+        .markdown-body h4, .markdown-body h5, .markdown-body h6 { font-size: 1rem; font-weight: 600; margin: 0.75rem 0 0.5rem; }
+        .markdown-body p { margin: 0.75rem 0; }
+        .markdown-body ul, .markdown-body ol { margin: 0.75rem 0; padding-left: 1.5rem; }
+        .markdown-body ul { list-style-type: disc; }
+        .markdown-body ol { list-style-type: decimal; }
+        .markdown-body li { margin: 0.25rem 0; }
+        .markdown-body blockquote { border-left: 4px solid #d3e3fd; padding-left: 1rem; margin: 1rem 0; color: #444746; font-style: italic; }
+        .markdown-body code { background: #f0f4f9; padding: 0.2rem 0.4rem; border-radius: 0.25rem; font-size: 0.875rem; font-family: 'Consolas', 'Monaco', monospace; }
+        .markdown-body pre { background: #1f2937; color: #e5e7eb; padding: 1rem; border-radius: 0.75rem; overflow-x: auto; margin: 1rem 0; }
+        .markdown-body pre code { background: transparent; padding: 0; color: inherit; font-size: 0.875rem; }
+        .markdown-body a { color: #041e49; text-decoration: underline; }
+        .markdown-body a:hover { color: #1a56db; }
+        .markdown-body img { max-width: 100%; border-radius: 0.5rem; margin: 1rem 0; }
+        .markdown-body table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+        .markdown-body th, .markdown-body td { border: 1px solid #e5e7eb; padding: 0.5rem 0.75rem; text-align: left; }
+        .markdown-body th { background: #f0f4f9; font-weight: 600; }
+        .markdown-body hr { border: none; border-top: 1px solid #e5e7eb; margin: 1.5rem 0; }
+        .nav-dropdown { display: none; }
+        .nav-dropdown.active { display: block; }
+        .mobile-menu { display: none; }
+        .mobile-menu.active { display: flex; }
+        @media (max-width: 768px) {
+            .desktop-nav { display: none !important; }
+            .mobile-menu-btn { display: flex !important; }
+        }
+        @media (min-width: 769px) {
+            .mobile-menu-btn { display: none !important; }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="bg-gemini-bg min-h-screen font-sans text-gemini-text leading-relaxed">
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-gemini-bg/80 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Logo -->
+                <a href="/" class="flex items-center gap-2 text-gemini-text font-semibold text-xl">
+                    <i data-lucide="feather" class="w-6 h-6 text-gemini-accent-dark"></i>
+                    <span>BlogHub</span>
+                </a>
+
+                <!-- Search Bar -->
+                <div class="hidden md:flex flex-1 max-w-md mx-8">
+                    <div class="relative w-full">
+                        <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gemini-text-secondary"></i>
+                        <input type="text" id="searchInput"
+                               placeholder="搜索文章..."
+                               class="w-full pl-11 pr-4 py-2.5 bg-white rounded-full border-0 shadow-sm text-sm placeholder:text-gemini-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-gemini-accent">
+                    </div>
+                </div>
+
+                <!-- Desktop Navigation -->
+                <div class="desktop-nav hidden md:flex items-center gap-1">
+                    <a href="/" class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                        <i data-lucide="home" class="w-4 h-4"></i>
+                        <span>首页</span>
+                    </a>
+
+                    {% if user %}
+                    <a href="/blog/new" class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                        <i data-lucide="pen-line" class="w-4 h-4"></i>
+                        <span>写文章</span>
+                    </a>
+                    <a href="/my-blogs" class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                        <i data-lucide="book-open" class="w-4 h-4"></i>
+                        <span>我的文章</span>
+                    </a>
+
+                    <!-- User Dropdown -->
+                    <div class="relative ml-2">
+                        <button onclick="document.getElementById('navDropdown').classList.toggle('active')" class="w-9 h-9 rounded-full overflow-hidden ring-2 ring-transparent hover:ring-gemini-accent transition-all cursor-pointer">
+                            <img src="{{ user.avatar }}" alt="avatar" class="w-full h-full object-cover pointer-events-none">
+                        </button>
+                        <div id="navDropdown" class="nav-dropdown absolute right-0 mt-2 w-72 bg-white rounded-3xl shadow-lg py-2 border border-gray-100/50 z-50">
+                            <div class="flex items-center gap-3 px-4 py-3">
+                                <img src="{{ user.avatar }}" alt="avatar" class="w-10 h-10 rounded-full">
+                                <div class="flex-1 min-w-0">
+                                    <p class="font-medium text-gemini-text truncate">{{ user.username }}</p>
+                                    <p class="text-sm text-gemini-text-secondary truncate">{{ user.email }}</p>
+                                </div>
+                            </div>
+                            <div class="h-px bg-gray-100 mx-4 my-1"></div>
+                            <a href="/profile" class="flex items-center gap-3 px-4 py-2.5 text-sm text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                                <i data-lucide="user" class="w-4 h-4"></i>
+                                <span>个人设置</span>
+                            </a>
+                            <a href="/my-blogs" class="flex items-center gap-3 px-4 py-2.5 text-sm text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                                <i data-lucide="book-open" class="w-4 h-4"></i>
+                                <span>我的文章</span>
+                            </a>
+                            <a href="/my-likes" class="flex items-center gap-3 px-4 py-2.5 text-sm text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                                <i data-lucide="heart" class="w-4 h-4"></i>
+                                <span>我的点赞</span>
+                            </a>
+                            {% if user.is_admin %}
+                            <a href="/admin" class="flex items-center gap-3 px-4 py-2.5 text-sm text-gemini-accent-dark hover:bg-gemini-hover transition-colors">
+                                <i data-lucide="shield" class="w-4 h-4"></i>
+                                <span>管理后台</span>
+                            </a>
+                            {% endif %}
+                            <div class="h-px bg-gray-100 mx-4 my-1"></div>
+                            <a href="#" onclick="logout()" class="flex items-center gap-3 px-4 py-2.5 text-sm text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                                <i data-lucide="log-out" class="w-4 h-4"></i>
+                                <span>退出登录</span>
+                            </a>
+                        </div>
+                    </div>
+                    {% else %}
+                    <a href="/login" class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        <span>登录</span>
+                    </a>
+                    <a href="/register" class="px-5 py-2 rounded-full text-sm font-medium bg-gemini-accent text-gemini-accent-dark hover:bg-gemini-accent/80 transition-colors">
+                        注册
+                    </a>
+                    {% endif %}
+                </div>
+
+                <!-- Mobile Menu Button -->
+                <button id="navToggle" class="mobile-menu-btn flex items-center justify-center w-10 h-10 rounded-full hover:bg-gemini-hover transition-colors">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile Menu -->
+        <div id="mobileMenu" class="mobile-menu flex-col bg-white rounded-b-3xl shadow-lg mx-4 mb-4 p-4 md:hidden">
+            <div class="relative mb-4">
+                <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gemini-text-secondary"></i>
+                <input type="text" id="mobileSearchInput"
+                       placeholder="搜索文章..."
+                       class="w-full pl-11 pr-4 py-2.5 bg-gemini-bg rounded-full border-0 text-sm placeholder:text-gemini-text-secondary/60 focus:outline-none focus:ring-2 focus:ring-gemini-accent">
+            </div>
+            <a href="/" class="flex items-center gap-3 px-4 py-3 rounded-2xl text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                <i data-lucide="home" class="w-5 h-5"></i>
+                <span>首页</span>
+            </a>
+            {% if user %}
+            <a href="/blog/new" class="flex items-center gap-3 px-4 py-3 rounded-2xl text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                <i data-lucide="pen-line" class="w-5 h-5"></i>
+                <span>写文章</span>
+            </a>
+            <a href="/my-blogs" class="flex items-center gap-3 px-4 py-3 rounded-2xl text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                <i data-lucide="book-open" class="w-5 h-5"></i>
+                <span>我的文章</span>
+            </a>
+            <a href="/my-likes" class="flex items-center gap-3 px-4 py-3 rounded-2xl text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                <i data-lucide="heart" class="w-5 h-5"></i>
+                <span>我的点赞</span>
+            </a>
+            <a href="/profile" class="flex items-center gap-3 px-4 py-3 rounded-2xl text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                <i data-lucide="user" class="w-5 h-5"></i>
+                <span>个人设置</span>
+            </a>
+            {% if user.is_admin %}
+            <a href="/admin" class="flex items-center gap-3 px-4 py-3 rounded-2xl text-gemini-accent-dark hover:bg-gemini-hover transition-colors">
+                <i data-lucide="shield" class="w-5 h-5"></i>
+                <span>管理后台</span>
+            </a>
+            {% endif %}
+            <div class="h-px bg-gray-100 my-2"></div>
+            <a href="#" onclick="logout()" class="flex items-center gap-3 px-4 py-3 rounded-2xl text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                <i data-lucide="log-out" class="w-5 h-5"></i>
+                <span>退出登录</span>
+            </a>
+            {% else %}
+            <div class="h-px bg-gray-100 my-2"></div>
+            <a href="/login" class="flex items-center gap-3 px-4 py-3 rounded-2xl text-gemini-text-secondary hover:bg-gemini-hover transition-colors">
+                <i data-lucide="log-in" class="w-5 h-5"></i>
+                <span>登录</span>
+            </a>
+            <a href="/register" class="flex items-center justify-center py-3 mt-2 rounded-full bg-gemini-accent text-gemini-accent-dark font-medium hover:bg-gemini-accent/80 transition-colors">
+                注册
+            </a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col items-center text-center">
+                <a href="/" class="flex items-center gap-2 text-gemini-text font-semibold text-lg mb-3">
+                    <i data-lucide="feather" class="w-5 h-5 text-gemini-accent-dark"></i>
+                    <span>BlogHub</span>
+                </a>
+                <p class="text-gemini-text-secondary text-sm mb-6">分享你的故事，连接更多可能</p>
+                <div class="flex flex-wrap justify-center gap-6 text-sm text-gemini-text-secondary mb-6">
+                    <a href="#" class="hover:text-gemini-text transition-colors">关于我们</a>
+                    <a href="#" class="hover:text-gemini-text transition-colors">使用条款</a>
+                    <a href="#" class="hover:text-gemini-text transition-colors">隐私政策</a>
+                    <a href="#" class="hover:text-gemini-text transition-colors">联系我们</a>
+                </div>
+                <p class="text-gemini-text-secondary/60 text-xs">© 2025 BlogHub. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-6 right-6 z-50 flex flex-col gap-3"></div>
+
+    <!-- Image Lightbox Modal -->
+    <div id="imageLightbox" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/80 backdrop-blur-sm" onclick="closeLightbox()">
+        <button onclick="closeLightbox()" class="absolute top-4 right-4 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+        </button>
+        <img id="lightboxImage" src="" alt="Preview" class="max-w-[90vw] max-h-[90vh] object-contain rounded-lg shadow-2xl" onclick="event.stopPropagation()">
+    </div>
+
+    <script src="/static/js/main.js?v=20231223b"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize Lucide icons
+            lucide.createIcons();
+
+            // Mobile menu toggle
+            const navToggle = document.getElementById('navToggle');
+            const mobileMenu = document.getElementById('mobileMenu');
+            if (navToggle && mobileMenu) {
+                navToggle.addEventListener('click', function() {
+                    mobileMenu.classList.toggle('active');
+                });
+            }
+
+            // User dropdown - close when clicking outside
+            const navDropdown = document.getElementById('navDropdown');
+            if (navDropdown) {
+                document.addEventListener('click', function(e) {
+                    if (!e.target.closest('.relative.ml-2')) {
+                        navDropdown.classList.remove('active');
+                    }
+                });
+            }
+
+            // Desktop search - auto search with debounce
+            const desktopSearch = document.getElementById('searchInput');
+            let searchTimeout = null;
+            if (desktopSearch) {
+                // Set initial value from URL
+                const urlParams = new URLSearchParams(window.location.search);
+                const currentSearch = urlParams.get('search');
+                if (currentSearch) {
+                    desktopSearch.value = currentSearch;
+                }
+
+                desktopSearch.addEventListener('input', function(e) {
+                    clearTimeout(searchTimeout);
+                    const query = this.value.trim();
+
+                    searchTimeout = setTimeout(function() {
+                        performSearch(query);
+                    }, 500); // 500ms debounce
+                });
+
+                // Also support Enter key for immediate search
+                desktopSearch.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        clearTimeout(searchTimeout);
+                        performSearch(this.value.trim());
+                    }
+                });
+            }
+
+            // Mobile search - auto search with debounce
+            const mobileSearch = document.getElementById('mobileSearchInput');
+            let mobileSearchTimeout = null;
+            if (mobileSearch) {
+                // Set initial value from URL
+                const urlParams = new URLSearchParams(window.location.search);
+                const currentSearch = urlParams.get('search');
+                if (currentSearch) {
+                    mobileSearch.value = currentSearch;
+                }
+
+                mobileSearch.addEventListener('input', function(e) {
+                    clearTimeout(mobileSearchTimeout);
+                    const query = this.value.trim();
+
+                    mobileSearchTimeout = setTimeout(function() {
+                        performSearch(query);
+                    }, 500);
+                });
+
+                mobileSearch.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        clearTimeout(mobileSearchTimeout);
+                        performSearch(this.value.trim());
+                    }
+                });
+            }
+
+            // Close lightbox with Escape key
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    closeLightbox();
+                }
+            });
+        });
+
+        // Lightbox functions
+        function openLightbox(imageUrl) {
+            const lightbox = document.getElementById('imageLightbox');
+            const lightboxImg = document.getElementById('lightboxImage');
+            if (lightbox && lightboxImg && imageUrl) {
+                lightboxImg.src = imageUrl;
+                lightbox.classList.remove('hidden');
+                lightbox.classList.add('flex');
+                document.body.style.overflow = 'hidden';
+            }
+        }
+
+        function closeLightbox() {
+            const lightbox = document.getElementById('imageLightbox');
+            if (lightbox) {
+                lightbox.classList.add('hidden');
+                lightbox.classList.remove('flex');
+                document.body.style.overflow = '';
+            }
+        }
+
+        // Perform search - use AJAX on homepage, redirect on other pages
+        function performSearch(query) {
+            const isHomePage = window.location.pathname === '/';
+
+            if (isHomePage && typeof window.searchBlogs === 'function') {
+                // Use AJAX search on homepage (no page refresh)
+                window.searchBlogs(query);
+            } else {
+                // Redirect to homepage with search query
+                if (query) {
+                    window.location.href = '/?search=' + encodeURIComponent(query);
+                } else {
+                    window.location.href = '/';
+                }
+            }
+        }
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

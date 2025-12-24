@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+
+{% block title %}文章详情 - BlogHub{% endblock %}
+
+{% block content %}
+<div id="blogDetail">
+    <div class="flex justify-center py-12">
+        <div class="w-8 h-8 border-4 border-gemini-accent border-t-transparent rounded-full animate-spin"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const blogId = {{ blog_id }};
+let blog = null;
+let replyingTo = null;
+
+document.addEventListener('DOMContentLoaded', async () => {
+    await checkAuth();
+    loadBlog();
+});
+
+async function loadBlog() {
+    const container = document.getElementById('blogDetail');
+
+    try {
+        blog = await fetchAPI(`/blogs/${blogId}`);
+        renderBlog(blog);
+
+        // Apply syntax highlighting to code blocks
+        const contentBody = document.getElementById('blogContentBody');
+        if (contentBody && typeof hljs !== 'undefined') {
+            contentBody.querySelectorAll('pre code').forEach((block) => {
+                hljs.highlightElement(block);
+            });
+        }
+
+        loadComments();
+    } catch (error) {
+        container.innerHTML = `
+            <div class="flex flex-col items-center justify-center py-16 text-center">
+                <div class="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center mb-4">
+                    <svg class="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                </div>
+                <h3 class="text-xl font-semibold text-gemini-text mb-2">文章不存在</h3>
+                <p class="text-gemini-text-secondary mb-6">${error.message}</p>
+                <a href="/" class="px-6 py-2.5 rounded-full bg-gemini-accent text-gemini-accent-dark font-medium hover:bg-gemini-accent/80 transition-colors">返回首页</a>
+            </div>
+        `;
+    }
+}
+
+function renderBlog(blog) {
+    const container = document.getElementById('blogDetail');
+    const isOwner = currentUser && currentUser.id === blog.author_id;
+
+    container.innerHTML = `
+        <article class="bg-white rounded-[2rem] shadow-sm overflow-hidden">
+            ${blog.cover_image ? `<img src="${blog.cover_image}" alt="Cover" class="w-full h-64 md:h-80 object-cover cursor-pointer hover:opacity-95 transition-opacity" onclick="openLightbox('${blog.cover_image}')" title="点击查看大图">` : ''}
+
+            <div class="p-6 md:p-10">
+                <h1 class="text-2xl md:text-3xl font-bold text-gemini-text mb-4">${escapeHtml(blog.title)}</h1>
+
+                ${blog.tags && blog.tags.length > 0 ? `
+                    <div class="flex flex-wrap gap-2 mb-6">
+                        ${blog.tags.map(tag => `<span class="px-3 py-1 rounded-full text-sm font-medium bg-gemini-accent/50 text-gemini-accent-dark">${escapeHtml(tag.name)}</span>`).join('')}
+                    </div>
+                ` : ''}
+
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-8 pb-6 border-b border-gray-100">
+                    <a href="/user/${blog.author.id}" class="flex items-center gap-3 hover:opacity-80 transition-opacity">
+                        <img src="${blog.author.avatar}" alt="${escapeHtml(blog.author.username)}" class="w-12 h-12 rounded-full object-cover">
+                        <div>
+                            <p class="font-medium text-gemini-text">${escapeHtml(blog.author.username)}</p>
+                            <p class="text-sm text-gemini-text-secondary">${formatDate(blog.created_at)}</p>
+                        </div>
+                    </a>
+                    <div class="flex items-center gap-4 text-sm text-gemini-text-secondary">
+                        <span class="flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                            ${blog.view_count}
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                            <span id="likeCount">${blog.like_count}</span>
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+                            <span id="commentCount">${blog.comment_count}</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="prose prose-lg max-w-none text-gemini-text leading-relaxed mb-8 markdown-body" id="blogContentBody">
+                    ${renderMarkdownContent(blog.content)}
+                </div>
+
+                <div class="flex flex-wrap gap-3 pt-6 border-t border-gray-100">
+                    <button id="likeBtn" onclick="toggleLike()"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-medium transition-colors ${blog.is_liked ? 'bg-red-50 text-red-600' : 'bg-gemini-bg text-gemini-text-secondary hover:bg-gemini-hover'}">
+                        <svg class="w-5 h-5" fill="${blog.is_liked ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+                        <span>${blog.is_liked ? '已点赞' : '点赞'}</span>
+                    </button>
+
+                    ${isOwner ? `
+                        <a href="/blog/${blog.id}/edit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gemini-bg text-gemini-text-secondary font-medium hover:bg-gemini-hover transition-colors">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                            编辑
+                        </a>
+                        <button onclick="deleteBlogConfirm()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-50 text-red-600 font-medium hover:bg-red-100 transition-colors">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            删除
+                        </button>
+                    ` : ''}
+                </div>
+            </div>
+        </article>
+
+        <!-- Comments Section -->
+        <div class="bg-white rounded-[2rem] shadow-sm mt-6 p-6 md:p-10">
+            <h3 class="text-lg font-semibold text-gemini-text mb-6">评论</h3>
+
+            ${currentUser ? `
+                <div class="mb-6">
+                    <textarea id="commentInput"
+                              class="w-full px-4 py-3 bg-gemini-bg rounded-2xl border-0 text-gemini-text placeholder:text-gemini-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-gemini-accent resize-none"
+                              rows="3"
+                              placeholder="写下你的评论..."></textarea>
+                    <div id="replyInfo" class="hidden mt-2 text-sm text-gemini-text-secondary">
+                        回复 <span id="replyToName" class="font-medium"></span>
+                        <button onclick="cancelReply()" class="ml-2 text-gemini-accent-dark hover:underline">取消</button>
+                    </div>
+                    <div class="mt-3 flex justify-end">
+                        <button onclick="submitComment()" class="px-5 py-2 rounded-full bg-gemini-accent text-gemini-accent-dark font-medium hover:bg-gemini-accent/80 transition-colors">
+                            发表评论
+                        </button>
+                    </div>
+                </div>
+            ` : `
+                <div class="text-center py-6 bg-gemini-bg rounded-2xl mb-6">
+                    <p class="text-gemini-text-secondary">
+                        <a href="/login" class="text-gemini-accent-dark font-medium hover:underline">登录</a> 后参与评论
+                    </p>
+                </div>
+            `}
+
+            <div id="commentList" class="divide-y divide-gray-100">
+                <div class="flex justify-center py-8">
+                    <div class="w-6 h-6 border-3 border-gemini-accent border-t-transparent rounded-full animate-spin"></div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function renderMarkdownContent(content) {
+    if (!content) return '';
+
+    // Initialize marked with options
+    if (typeof marked !== 'undefined') {
+        marked.setOptions({
+            breaks: true,
+            gfm: true,
+            highlight: function(code, lang) {
+                if (typeof hljs !== 'undefined' && lang && hljs.getLanguage(lang)) {
+                    try {
+                        return hljs.highlight(code, { language: lang }).value;
+                    } catch (e) {}
+                }
+                return code;
+            }
+        });
+        return marked.parse(content);
+    }
+
+    // Fallback to plain text if marked is not available
+    return content
+        .split('\n')
+        .map(line => line.trim() ? `<p>${escapeHtml(line)}</p>` : '')
+        .join('');
+}
+
+async function toggleLike() {
+    if (!currentUser) {
+        showToast('请先登录', 'warning');
+        window.location.href = '/login';
+        return;
+    }
+
+    try {
+        const response = await fetchAPI(`/likes/blog/${blogId}`, {
+            method: 'POST'
+        });
+
+        blog.is_liked = response.is_liked;
+        blog.like_count = response.like_count;
+
+        const likeBtn = document.getElementById('likeBtn');
+        const likeCount = document.getElementById('likeCount');
+
+        likeBtn.className = `inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-medium transition-colors ${response.is_liked ? 'bg-red-50 text-red-600' : 'bg-gemini-bg text-gemini-text-secondary hover:bg-gemini-hover'}`;
+        likeBtn.innerHTML = `
+            <svg class="w-5 h-5" fill="${response.is_liked ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+            <span>${response.is_liked ? '已点赞' : '点赞'}</span>
+        `;
+        likeCount.textContent = response.like_count;
+
+        showToast(response.is_liked ? '点赞成功' : '已取消点赞', 'success');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function loadComments() {
+    const commentList = document.getElementById('commentList');
+
+    try {
+        const comments = await fetchAPI(`/comments/blog/${blogId}`);
+
+        if (comments.length === 0) {
+            commentList.innerHTML = `
+                <div class="empty-state" style="padding: 2rem;">
+                    <i class="far fa-comment empty-state-icon" style="font-size: 2rem;"></i>
+                    <p class="empty-state-text">暂无评论，快来抢沙发吧</p>
+                </div>
+            `;
+        } else {
+            commentList.innerHTML = comments.map(comment => createCommentHTML(comment, blogId)).join('');
+        }
+
+        document.getElementById('commentCount').textContent = countComments(comments);
+    } catch (error) {
+        showToast('加载评论失败', 'error');
+    }
+}
+
+function countComments(comments) {
+    let count = 0;
+    comments.forEach(comment => {
+        count++;
+        if (comment.replies) {
+            count += countComments(comment.replies);
+        }
+    });
+    return count;
+}
+
+function replyToComment(commentId, username) {
+    if (!currentUser) {
+        showToast('请先登录', 'warning');
+        window.location.href = '/login';
+        return;
+    }
+
+    replyingTo = commentId;
+    document.getElementById('replyInfo').style.display = 'block';
+    document.getElementById('replyToName').textContent = '@' + username;
+    document.getElementById('commentInput').focus();
+}
+
+function cancelReply() {
+    replyingTo = null;
+    document.getElementById('replyInfo').style.display = 'none';
+}
+
+async function submitComment() {
+    const input = document.getElementById('commentInput');
+    const content = input.value.trim();
+
+    if (!content) {
+        showToast('请输入评论内容', 'warning');
+        return;
+    }
+
+    try {
+        const data = { content };
+        if (replyingTo) {
+            data.parent_id = replyingTo;
+        }
+
+        await fetchAPI(`/comments/blog/${blogId}`, {
+            method: 'POST',
+            body: JSON.stringify(data)
+        });
+
+        input.value = '';
+        cancelReply();
+        showToast('评论成功', 'success');
+        loadComments();
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function deleteComment(commentId) {
+    if (!confirm('确定要删除这条评论吗？')) return;
+
+    try {
+        await fetchAPI(`/comments/${commentId}`, {
+            method: 'DELETE'
+        });
+
+        showToast('评论已删除', 'success');
+        loadComments();
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function deleteBlogConfirm() {
+    if (!confirm('确定要删除这篇文章吗？此操作不可恢复。')) return;
+
+    try {
+        await fetchAPI(`/blogs/${blogId}`, {
+            method: 'DELETE'
+        });
+
+        showToast('文章已删除', 'success');
+        setTimeout(() => {
+            window.location.href = '/';
+        }, 500);
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+</script>
+{% endblock %}

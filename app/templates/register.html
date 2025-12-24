@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}注册 - BlogHub{% endblock %}
+
+{% block content %}
+<div class="min-h-[70vh] flex items-center justify-center py-12">
+    <div class="w-full max-w-md">
+        <div class="bg-white rounded-[2rem] shadow-sm p-8">
+            <div class="text-center mb-8">
+                <div class="w-14 h-14 rounded-full bg-gemini-accent flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="user-plus" class="w-7 h-7 text-gemini-accent-dark"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gemini-text mb-2">创建账户</h1>
+                <p class="text-gemini-text-secondary">加入 BlogHub，开始您的创作之旅</p>
+            </div>
+            
+            <form id="registerForm" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-gemini-text mb-2">用户名</label>
+                    <input type="text" id="username" 
+                           class="w-full px-4 py-3 bg-gemini-bg rounded-2xl border-0 text-gemini-text placeholder:text-gemini-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-gemini-accent" 
+                           placeholder="请输入用户名" minlength="3" maxlength="50" required>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gemini-text mb-2">邮箱地址</label>
+                    <input type="email" id="email" 
+                           class="w-full px-4 py-3 bg-gemini-bg rounded-2xl border-0 text-gemini-text placeholder:text-gemini-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-gemini-accent" 
+                           placeholder="请输入邮箱" required>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gemini-text mb-2">密码</label>
+                    <input type="password" id="password" 
+                           class="w-full px-4 py-3 bg-gemini-bg rounded-2xl border-0 text-gemini-text placeholder:text-gemini-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-gemini-accent" 
+                           placeholder="请输入密码（至少6位）" minlength="6" required>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gemini-text mb-2">确认密码</label>
+                    <input type="password" id="confirmPassword" 
+                           class="w-full px-4 py-3 bg-gemini-bg rounded-2xl border-0 text-gemini-text placeholder:text-gemini-text-secondary/50 focus:outline-none focus:ring-2 focus:ring-gemini-accent" 
+                           placeholder="请再次输入密码" required>
+                </div>
+                
+                <button type="submit" 
+                        class="w-full py-3 rounded-full bg-gemini-accent text-gemini-accent-dark font-medium hover:bg-gemini-accent/80 transition-colors">
+                    注册
+                </button>
+            </form>
+            
+            <p class="text-center text-sm text-gemini-text-secondary mt-6">
+                已有账户？<a href="/login" class="text-gemini-accent-dark font-medium hover:underline">立即登录</a>
+            </p>
+        </div>
+    </div>
+</div>
+<script>document.addEventListener('DOMContentLoaded', function() { lucide.createIcons(); });</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('registerForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const username = document.getElementById('username').value;
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    const confirmPassword = document.getElementById('confirmPassword').value;
+    
+    if (password !== confirmPassword) {
+        showToast('两次输入的密码不一致', 'error');
+        return;
+    }
+    
+    try {
+        const response = await fetchAPI('/users/register', {
+            method: 'POST',
+            body: JSON.stringify({ username, email, password })
+        });
+        
+        setToken(response.access_token);
+        showToast('注册成功！', 'success');
+        
+        setTimeout(() => {
+            window.location.href = '/';
+        }, 500);
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+});
+</script>
+{% endblock %}
